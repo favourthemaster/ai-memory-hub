@@ -9,7 +9,8 @@
     "check": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "test:relevance": "tsx scripts/test-relevance.ts",
-    "benchmark": "tsx scripts/benchmark.ts"
+    "benchmark": "tsx scripts/benchmark.ts",
+    "benchmark:locomo": "tsx benchmarks/locomo/run-locomo.ts"
   },
   "keywords": ["mcp", "ai-memory", "cloudflare-workers", "d1", "fts5"],
   "author": "favour",
