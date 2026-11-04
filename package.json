@@ -8,6 +8,7 @@
     "deploy": "wrangler deploy",
     "check": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
+    "test:relevance": "tsx scripts/test-relevance.ts",
     "benchmark": "tsx scripts/benchmark.ts"
   },
   "keywords": ["mcp", "ai-memory", "cloudflare-workers", "d1", "fts5"],
