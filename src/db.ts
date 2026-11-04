@@ -260,6 +260,7 @@ export async function searchMemories(
   const projectFilter = params.project ? params.project.trim() : null;
   const kindFilter = params.kind ? params.kind.trim().toLowerCase() : null;
   const limit = Math.min(Math.max(Number(params.limit) || 10, 1), 50);
+  const offset = Math.max(Number(params.offset) || 0, 0);
 
   const sql = `
     SELECT m.id, m.kind, m.project, m.text, m.source, m.device, m.created_at, m.superseded_by, m.blob_key, m.blob_bytes, bm25(memories_fts) as rank
@@ -269,14 +270,14 @@ export async function searchMemories(
       AND (? IS NULL OR m.project = ?)
       AND (? IS NULL OR m.kind = ?)
     ORDER BY rank ASC
-    LIMIT ?;
+    LIMIT ? OFFSET ?;
   `;
 
   // First pass: try AND query
   let results = (
     await db
       .prepare(sql)
-      .bind(sanitized.andQuery, projectFilter, projectFilter, kindFilter, kindFilter, limit)
+      .bind(sanitized.andQuery, projectFilter, projectFilter, kindFilter, kindFilter, limit, offset)
       .all<MemoryRow & { rank: number }>()
   ).results || [];
 
@@ -285,7 +286,7 @@ export async function searchMemories(
     results = (
       await db
         .prepare(sql)
-        .bind(sanitized.orQuery, projectFilter, projectFilter, kindFilter, kindFilter, limit)
+        .bind(sanitized.orQuery, projectFilter, projectFilter, kindFilter, kindFilter, limit, offset)
         .all<MemoryRow & { rank: number }>()
     ).results || [];
   }
@@ -301,6 +302,7 @@ export async function recallMemories(
   const projectFilter = params.project ? params.project.trim() : null;
   const kindFilter = params.kind ? params.kind.trim().toLowerCase() : null;
   const limit = Math.min(Math.max(Number(params.limit) || 20, 1), 100);
+  const offset = Math.max(Number(params.offset) || 0, 0);
 
   const sql = `
     SELECT id, kind, project, text, source, device, created_at, superseded_by, blob_key, blob_bytes
@@ -309,13 +311,13 @@ export async function recallMemories(
       AND (? IS NULL OR project = ?)
       AND (? IS NULL OR kind = ?)
     ORDER BY created_at DESC, id DESC
-    LIMIT ?;
+    LIMIT ? OFFSET ?;
   `;
 
   const results = (
     await db
       .prepare(sql)
-      .bind(projectFilter, projectFilter, kindFilter, kindFilter, limit)
+      .bind(projectFilter, projectFilter, kindFilter, kindFilter, limit, offset)
       .all<MemoryRow>()
   ).results || [];
 

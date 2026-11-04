@@ -72,6 +72,11 @@ const TOOLS = [
           type: 'integer',
           default: 10,
           description: 'Maximum number of ranked snippets to return (default 10, max 50).'
+        },
+        offset: {
+          type: 'integer',
+          default: 0,
+          description: 'Number of ranked memories to skip for pagination (default 0). Use offset=10 to view page 2.'
         }
       },
       required: ['query']
@@ -97,6 +102,11 @@ const TOOLS = [
           type: 'integer',
           default: 20,
           description: 'Maximum number of recent memories to recall (default 20, max 100).'
+        },
+        offset: {
+          type: 'integer',
+          default: 0,
+          description: 'Number of memories to skip for pagination (default 0). Use offset=20 to view older memories.'
         }
       }
     }
@@ -263,7 +273,8 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
               query: String(args.query || ''),
               project: args.project ? String(args.project) : undefined,
               kind: args.kind ? String(args.kind) : undefined,
-              limit: args.limit !== undefined ? Number(args.limit) : undefined
+              limit: args.limit !== undefined ? Number(args.limit) : undefined,
+              offset: args.offset !== undefined ? Number(args.offset) : undefined
             });
 
             return jsonRpcSuccess(id, {
@@ -280,7 +291,8 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
             const formattedResult = await recallMemories(env.DB, {
               project: args.project ? String(args.project) : undefined,
               kind: args.kind ? String(args.kind) : undefined,
-              limit: args.limit !== undefined ? Number(args.limit) : undefined
+              limit: args.limit !== undefined ? Number(args.limit) : undefined,
+              offset: args.offset !== undefined ? Number(args.offset) : undefined
             });
 
             return jsonRpcSuccess(id, {

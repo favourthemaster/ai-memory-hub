@@ -34,12 +34,14 @@ export interface SearchParams {
   project?: string;
   kind?: string;
   limit?: number;
+  offset?: number;
 }
 
 export interface RecallParams {
   project?: string;
   kind?: string;
   limit?: number;
+  offset?: number;
 }
 
 export interface ReadBlobParams {

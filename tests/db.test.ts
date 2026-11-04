@@ -60,6 +60,56 @@ test('searchMemories - finds memory via FTS5 and BM25 ranking', async () => {
   assert.ok(!res.includes('Modal GPU'));
 });
 
+test('searchMemories and recallMemories - supports offset pagination', async () => {
+  const { d1 } = createTestDatabase();
+  for (let i = 1; i <= 6; i++) {
+    await saveMemory(d1, {
+      kind: 'fact',
+      project: 'pagination-test',
+      text: `Pagination entry number ${i} for testing offset`
+    });
+  }
+
+  // Page 1: limit 2, offset 0
+  const page1 = await searchMemories(d1, {
+    query: 'pagination entry',
+    project: 'pagination-test',
+    limit: 2,
+    offset: 0
+  });
+  assert.ok(page1.includes('#1'));
+  assert.ok(page1.includes('#2'));
+  assert.ok(!page1.includes('#3'));
+
+  // Page 2: limit 2, offset 2
+  const page2 = await searchMemories(d1, {
+    query: 'pagination entry',
+    project: 'pagination-test',
+    limit: 2,
+    offset: 2
+  });
+  assert.ok(page2.includes('#3'));
+  assert.ok(page2.includes('#4'));
+  assert.ok(!page2.includes('#1'));
+
+  // Recall pagination: limit 2, offset 2 (recall is newest first)
+  const recallPage1 = await recallMemories(d1, {
+    project: 'pagination-test',
+    limit: 2,
+    offset: 0
+  });
+  assert.ok(recallPage1.includes('#6'));
+  assert.ok(recallPage1.includes('#5'));
+
+  const recallPage2 = await recallMemories(d1, {
+    project: 'pagination-test',
+    limit: 2,
+    offset: 2
+  });
+  assert.ok(recallPage2.includes('#4'));
+  assert.ok(recallPage2.includes('#3'));
+});
+
 test('searchMemories - handles OR fallback when AND has no match', async () => {
   const { d1 } = createTestDatabase();
   await saveMemory(d1, {
