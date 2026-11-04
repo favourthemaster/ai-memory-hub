@@ -1,0 +1,10 @@
+name = "ai-memory-hub"
+main = "src/index.ts"
+compatibility_date = "2024-11-01"
+
+# Cloudflare D1 Database binding
+[[d1_databases]]
+binding = "DB"
+database_name = "ai-memory-hub-db"
+database_id = "ai-memory-hub-db"
+migrations_dir = "migrations"

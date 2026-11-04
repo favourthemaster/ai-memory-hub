@@ -1,0 +1,22 @@
+{
+  "name": "ai-memory-hub",
+  "version": "1.0.0",
+  "description": "One memory for every AI agent on every device - Cloudflare Workers + D1 FTS5",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "tsc --noEmit",
+    "test": "node --test dist-test/tests/*.test.js || tsx --test tests/*.test.ts",
+    "benchmark": "tsx scripts/benchmark.ts"
+  },
+  "keywords": ["mcp", "ai-memory", "cloudflare-workers", "d1", "fts5"],
+  "author": "favour",
+  "license": "MIT",
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261103.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "wrangler": "^4.157.0"
+  }
+}
