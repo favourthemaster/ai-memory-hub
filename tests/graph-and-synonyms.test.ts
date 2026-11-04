@@ -2,33 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestDatabase } from './sqlite-d1-adapter';
 import { saveMemory, searchMemories } from '../src/db';
-import { sanitizeQuery } from '../src/sanitizer';
-
-test('Synonym Expansion - expands technical domain terms in queries', () => {
-  const sanitized = sanitizeQuery('how to deploy the application');
-  assert.ok(sanitized.expandedAndQuery.includes('"deploy" OR "deployment" OR "release" OR "ship"'));
-  assert.ok(sanitized.expandedAndQuery.includes('"application"'));
-});
-
-test('Synonym Search - retrieves memory saved with synonymous terms', async () => {
-  const { d1 } = createTestDatabase();
-
-  // Save with the word "deploy"
-  await saveMemory(d1, {
-    kind: 'fact',
-    project: 'studyapp',
-    text: 'All deployments must proceed via official ./scripts/deploy.sh'
-  });
-
-  // Search with the word "ship" (synonym of deploy)
-  const result = await searchMemories(d1, {
-    query: 'how do we ship studyapp',
-    project: 'studyapp'
-  });
-
-  assert.ok(result.includes('deploy.sh'));
-  assert.ok(result.includes('studyapp'));
-});
 
 test('Relational Linking - bundles linked memories to solve multi-hop reasoning', async () => {
   const { d1 } = createTestDatabase();

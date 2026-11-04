@@ -321,41 +321,12 @@ export async function searchMemories(
       .all<MemoryRow & { rank: number }>()
   ).results || [];
 
-  // Pass 2: If fewer than limit results, try Expanded AND query with synonyms
-  if (results.length < limit && sanitized.expandedAndQuery !== sanitized.andQuery) {
-    const existingIds = new Set(results.map(r => r.id));
-    const expandedResults = (
-      await db
-        .prepare(sql)
-        .bind(sanitized.expandedAndQuery, projectFilter, projectFilter, kindFilter, kindFilter, limit, offset)
-        .all<MemoryRow & { rank: number }>()
-    ).results || [];
-
-    for (const row of expandedResults) {
-      if (!existingIds.has(row.id)) {
-        results.push(row);
-        existingIds.add(row.id);
-        if (results.length >= limit) break;
-      }
-    }
-  }
-
-  // Pass 3: Fallback to OR query if 0 results
+  // Pass 2: Fallback to OR query if 0 results and multiple tokens
   if (results.length === 0 && sanitized.tokens.length > 1) {
     results = (
       await db
         .prepare(sql)
         .bind(sanitized.orQuery, projectFilter, projectFilter, kindFilter, kindFilter, limit, offset)
-        .all<MemoryRow & { rank: number }>()
-    ).results || [];
-  }
-
-  // Pass 4: Fallback to Expanded OR if still 0
-  if (results.length === 0 && sanitized.tokens.length > 1 && sanitized.expandedOrQuery !== sanitized.orQuery) {
-    results = (
-      await db
-        .prepare(sql)
-        .bind(sanitized.expandedOrQuery, projectFilter, projectFilter, kindFilter, kindFilter, limit, offset)
         .all<MemoryRow & { rank: number }>()
     ).results || [];
   }
