@@ -158,9 +158,8 @@ function jsonRpcError(
   });
 }
 
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    // 1. Strict bearer token verification
+async function handleRequest(request: Request, env: Env): Promise<Response> {
+  // 1. Strict bearer token verification
     const authHeader = request.headers.get('Authorization') || '';
     const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
     const providedToken = tokenMatch ? tokenMatch[1].trim() : null;
@@ -345,5 +344,22 @@ export default {
         isError: true
       });
     }
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const t0 = performance.now();
+    const res = await handleRequest(request, env);
+    const durationMs = performance.now() - t0;
+
+    const headers = new Headers(res.headers);
+    headers.set('Server-Timing', `cf-worker;dur=${durationMs.toFixed(2)}`);
+    headers.set('X-Cloudflare-Execution-Time', `${durationMs.toFixed(2)}ms`);
+
+    return new Response(res.body, {
+      status: res.status,
+      statusText: res.statusText,
+      headers
+    });
   }
 };
