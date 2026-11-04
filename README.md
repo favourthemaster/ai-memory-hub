@@ -115,7 +115,7 @@ Max Latency:            3.56 ms
   "mcpServers": {
     "ai-memory-hub": {
       "type": "http",
-      "url": "https://ai-memory-hub.<your-subdomain>.workers.dev",
+      "url": "https://ai-memory-hub.nwachukwufavs.workers.dev",
       "headers": {
         "Authorization": "Bearer <YOUR_AUTH_TOKEN>"
       }
@@ -125,7 +125,7 @@ Max Latency:            3.56 ms
 ```
 Or via CLI:
 ```bash
-claude mcp add --transport http ai-memory-hub https://ai-memory-hub.<your-subdomain>.workers.dev --header "Authorization: Bearer <YOUR_AUTH_TOKEN>"
+claude mcp add --transport http ai-memory-hub https://ai-memory-hub.nwachukwufavs.workers.dev --header "Authorization: Bearer <YOUR_AUTH_TOKEN>"
 ```
 
 ### OpenCode (`~/.config/opencode/opencode.jsonc`)
@@ -135,7 +135,7 @@ claude mcp add --transport http ai-memory-hub https://ai-memory-hub.<your-subdom
     "ai-memory-hub": {
       "enabled": true,
       "type": "remote",
-      "url": "https://ai-memory-hub.<your-subdomain>.workers.dev",
+      "url": "https://ai-memory-hub.nwachukwufavs.workers.dev",
       "headers": {
         "Authorization": "Bearer <YOUR_AUTH_TOKEN>"
       }
@@ -149,7 +149,7 @@ claude mcp add --transport http ai-memory-hub https://ai-memory-hub.<your-subdom
 {
   "mcpServers": {
     "ai-memory-hub": {
-      "url": "https://ai-memory-hub.<your-subdomain>.workers.dev",
+      "url": "https://ai-memory-hub.nwachukwufavs.workers.dev",
       "headers": {
         "Authorization": "Bearer <YOUR_AUTH_TOKEN>"
       }
@@ -168,7 +168,7 @@ Connect via stdio bridge using `mcp-remote`:
       "args": [
         "-y",
         "mcp-remote",
-        "https://ai-memory-hub.<your-subdomain>.workers.dev",
+        "https://ai-memory-hub.nwachukwufavs.workers.dev",
         "--header",
         "Authorization: Bearer <YOUR_AUTH_TOKEN>"
       ]
