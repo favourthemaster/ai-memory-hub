@@ -26,8 +26,11 @@ Hosted memory layers like Mem0 charge recurring monthly fees, while cloud storag
 ## ✨ Highlights
 
 * **⚡ Blazing Fast**: Native SQLite FTS5 with Okapi BM25 ranking runs queries in **1.5 ms – 5 ms** directly at the edge.
-* **💸 100% Free Forever**: Operates within Cloudflare's free tier limits (5,000,000 D1 reads/day, 100,000 writes/day, 5 GB storage).
-* **🪶 Zero Runtime Dependencies**: Pure TypeScript compiled into a tiny **20 KiB** script bundle with cold-starts under 1 ms.
+* **🌐 Edge Hybrid Search**: Combines BM25 keyword precision with Cloudflare Workers AI (`@cf/baai/bge-small-en-v1.5`) and **Cloudflare Vectorize** cosine similarity using Reciprocal Rank Fusion (RRF).
+* **🔗 Relational Knowledge Graph**: Link memories together using `related_to` to solve cross-session multi-hop reasoning. Linked context is automatically bundled during retrieval.
+* **🔤 Domain Synonym Expansion**: Zero-latency query expansion for technical terms (`deploy` ➔ `release`/`ship`, `build` ➔ `compile`, `bug` ➔ `error`/`fail`).
+* **💸 100% Free Forever**: Operates within Cloudflare's free tier limits (5,000,000 D1 reads/day, 100,000 writes/day, 10,000 Neurons/day, 5 GB storage).
+* **🪶 Zero Runtime Dependencies**: Pure TypeScript compiled into a tiny **29 KiB** script bundle with cold-starts under 1 ms.
 * **🔒 Private & Secure**: Single-owner Bearer token authentication stored as a Cloudflare Worker secret. No public APIs, no open CORS, no tracking.
 * **🛡️ Context & Prompt-Injection Hardened**:
   - Every search/recall response is capped at **4 KB** to protect LLM context windows.
@@ -40,9 +43,9 @@ Hosted memory layers like Mem0 charge recurring monthly fees, while cloud storag
 
 | Tool | Parameters | Description |
 |---|---|---|
-| `save_memory` | `kind`, `text`, `project?`, `supersedes?`, `blob?` | Saves an architectural decision, fact, preference, todo, or handoff note. Pass large files or logs in `blob` to store in R2. |
-| `search` | `query`, `project?`, `kind?`, `limit?` | Searches memories using FTS5 BM25 ranking. Displays `📎 BLOB` badge if an attachment exists in R2. |
-| `recall` | `project?`, `kind?`, `limit?` | Recalls newest non-superseded memories at session start in reverse chronological order. |
+| `save_memory` | `kind`, `text`, `project?`, `supersedes?`, `blob?`, `tags?`, `related_to?` | Saves an architectural decision, fact, preference, todo, or handoff note. Pass large files or logs in `blob` to store in R2. Link memories with `related_to`. |
+| `search` | `query`, `project?`, `kind?`, `limit?`, `offset?` | Searches memories using hybrid BM25 + Vectorize ranking, synonym expansion, and relational link traversal. Displays `📎 BLOB` badge if an attachment exists. |
+| `recall` | `project?`, `kind?`, `limit?`, `offset?` | Recalls newest non-superseded memories at session start in reverse chronological order with pagination support. |
 | `read_blob` | `id`, `max_bytes?` | Fetches the full raw file or log content stored in Cloudflare R2 for a memory ID on demand. |
 
 Valid memory categories (`kind`): `decision` | `fact` | `preference` | `todo` | `handoff`.

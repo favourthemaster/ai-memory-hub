@@ -13,3 +13,12 @@ migrations_dir = "migrations"
 [[r2_buckets]]
 binding = "BLOBS"
 bucket_name = "ai-memory-hub-blobs"
+
+# Cloudflare Workers AI binding for @cf/baai/bge-small-en-v1.5
+[ai]
+binding = "AI"
+
+# Cloudflare Vectorize Index binding for hybrid edge search
+[[vectorize]]
+binding = "VECTORIZE"
+index_name = "ai-memory-hub-index"

@@ -26,13 +26,13 @@ export function createMockR2Bucket(): R2Bucket {
 
 export function createTestDatabase(): { db: DatabaseSync; d1: D1Database; r2: R2Bucket } {
   const db = new DatabaseSync(':memory:');
-  const migration1 = fs.readFileSync(path.resolve(__dirname, '../migrations/0001_init.sql'), 'utf-8');
-  db.exec(migration1);
-
-  const migration2Path = path.resolve(__dirname, '../migrations/0002_add_blobs.sql');
-  if (fs.existsSync(migration2Path)) {
-    const migration2 = fs.readFileSync(migration2Path, 'utf-8');
-    db.exec(migration2);
+  const migrationsDir = path.resolve(__dirname, '../migrations');
+  if (fs.existsSync(migrationsDir)) {
+    const files = fs.readdirSync(migrationsDir).filter(f => f.endsWith('.sql')).sort();
+    for (const file of files) {
+      const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf-8');
+      db.exec(sql);
+    }
   }
 
   const d1 = {

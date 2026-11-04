@@ -19,6 +19,8 @@ export interface MemoryRow {
   superseded_by: number | null;
   blob_key?: string | null;
   blob_bytes?: number | null;
+  tags?: string | null;
+  related_ids?: string | null;
 }
 
 export interface SaveMemoryParams {
@@ -27,6 +29,8 @@ export interface SaveMemoryParams {
   project?: string;
   supersedes?: number;
   blob?: string; // Pattern B: Optional large raw content stored in Cloudflare R2
+  tags?: string[] | string; // Optional categorical tags (e.g., ["database", "migration"])
+  related_to?: number[] | number; // Optional memory ID(s) this memory links to
 }
 
 export interface SearchParams {
@@ -58,6 +62,8 @@ export interface Env {
   DB: D1Database;
   BLOBS?: R2Bucket;
   AUTH_TOKEN?: string;
+  AI?: any; // Cloudflare Workers AI binding (@cf/baai/bge-small-en-v1.5)
+  VECTORIZE?: any; // Cloudflare Vectorize Index binding
 }
 
 export interface JsonRpcRequest {
