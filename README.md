@@ -50,15 +50,41 @@ Claude Desktop / Cursor / Claude Code / CLI / Mobile
 
 ---
 
-## 3. The Three MCP Tools
+## 3. The MCP Tools
 
 | Tool | Arguments | Description | Returns |
 |---|---|---|---|
-| `save_memory` | `kind` (required), `text` (required), `project` (optional), `supersedes` (optional) | Saves an architectural decision, fact, preference, todo, or handoff note. DO NOT save secrets or chit-chat. | `{ id, message, supersedes }` |
-| `search` | `query` (required), `project` (optional), `kind` (optional), `limit` (default 10) | Searches historical memories using FTS5 BM25 ranking. Sanitizes hostile queries (AND with OR fallback). | Ranked snippets capped at 4 KB |
+| `save_memory` | `kind` (required), `text` (required), `project` (optional), `supersedes` (optional), `blob` (optional) | Saves an architectural decision, fact, preference, todo, or handoff note. Supports Pattern B: pass large files/logs in `blob` to store in Cloudflare R2. | `{ id, message, supersedes, blob_key, blob_bytes }` |
+| `search` | `query` (required), `project` (optional), `kind` (optional), `limit` (default 10) | Searches historical memories using FTS5 BM25 ranking. Displays `📎 BLOB` badge if an attachment is in R2. | Ranked snippets capped at 4 KB |
 | `recall` | `project` (optional), `kind` (optional), `limit` (default 20) | Recalls newest non-superseded memories at session start in reverse chronological order. | Formatted memories capped at 4 KB |
+| `read_blob` | `id` (required), `max_bytes` (optional, default 100KB) | Pattern B: Fetches the full raw file, code dump, or log payload stored in Cloudflare R2 for a memory ID. | Full raw blob text |
 
 Valid memory `kind`s: `decision`, `fact`, `preference`, `todo`, `handoff`.
+
+---
+
+## 4. Large Data Handling: Pattern B (Cloudflare R2 Pointer Pattern)
+
+When storing large data (full source code files, stack traces, benchmark outputs, or database schemas):
+1. **Save**: Pass the concise takeaway in `text` and the full payload in `blob`:
+   ```json
+   save_memory({
+     "kind": "fact",
+     "project": "altarcast",
+     "text": "CUDA TensorRT configuration details.",
+     "blob": "FULL RAW LOG TRACE:\n[... hundreds of lines of logs ...]"
+   })
+   ```
+2. **Search / Recall**: The FTS5 index stays fast (< 3 ms) and only returns the concise `text` with a pointer badge:
+   ```
+   [#2 | fact | project: altarcast | 📎 BLOB: 145.2 KB (use read_blob(id=2))]
+   CUDA TensorRT configuration details.
+   ```
+3. **Targeted Retrieval**: When and ONLY when the agent actually needs to parse the full file, it calls:
+   ```json
+   read_blob({ "id": 2 })
+   ```
+This gives agents instant 3 ms searches while protecting their context windows, with unlimited multi-megabyte storage in Cloudflare R2 ($0 egress fees, 10 GB free).
 
 ---
 
