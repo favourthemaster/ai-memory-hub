@@ -3,6 +3,7 @@ import {
   MemoryKind,
   MemoryRow,
   QuotaExceededError,
+  ReadBlobParams,
   RecallParams,
   SaveMemoryParams,
   SearchParams,
@@ -31,14 +32,24 @@ export function isQuotaError(err: unknown): boolean {
   );
 }
 
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function formatMemorySnippet(row: MemoryRow & { rank?: number }): string {
   const dateStr = new Date(row.created_at * 1000).toISOString();
   const projStr = row.project ? `project: ${row.project}` : 'no-project';
   const src = row.source || 'agent';
   const dev = row.device || 'unknown-device';
   const supersededStr = row.superseded_by ? ` | SUPERSEDED by #${row.superseded_by}` : '';
+  const blobStr =
+    row.blob_key && row.blob_bytes
+      ? ` | 📎 BLOB: ${formatBytes(row.blob_bytes)} (use read_blob(id=${row.id}))`
+      : '';
 
-  return `[#${row.id} | ${row.kind} | ${projStr} | ${dateStr} | source: ${src} (${dev})${supersededStr}]\n${row.text.trim()}`;
+  return `[#${row.id} | ${row.kind} | ${projStr} | ${dateStr} | source: ${src} (${dev})${supersededStr}${blobStr}]\n${row.text.trim()}`;
 }
 
 export function capResponse(snippets: string[]): string {
@@ -59,7 +70,6 @@ export function capResponse(snippets: string[]): string {
     const candidateBytes = encoder.encode(candidate).length;
 
     if (candidateBytes > MAX_RESPONSE_BYTES - truncationBytes) {
-      // Exceeds 4 KB with truncation notice
       currentOutput += truncationNotice;
       return currentOutput;
     }
@@ -73,8 +83,8 @@ export function capResponse(snippets: string[]): string {
 export async function saveMemory(
   db: D1Database,
   params: SaveMemoryParams,
-  metadata?: { source?: string; device?: string }
-): Promise<{ id: number; message: string; supersedes?: number | null }> {
+  metadata?: { source?: string; device?: string; r2?: R2Bucket }
+): Promise<{ id: number; message: string; supersedes?: number | null; blob_key?: string | null; blob_bytes?: number | null }> {
   const kind = (params.kind || '').trim().toLowerCase() as MemoryKind;
   if (!VALID_KINDS.includes(kind)) {
     throw new Error(`Invalid kind '${params.kind}'. Must be one of: ${VALID_KINDS.join(', ')}`);
@@ -122,10 +132,27 @@ export async function saveMemory(
       .bind(newId, supersedes)
       .run();
 
+    // 4. Handle Pattern B R2 Blob if provided
+    let blobKey: string | null = null;
+    let blobBytes: number | null = null;
+    if (params.blob && typeof params.blob === 'string') {
+      blobKey = `blobs/${newId}.txt`;
+      blobBytes = new TextEncoder().encode(params.blob).length;
+      if (metadata?.r2) {
+        await metadata.r2.put(blobKey, params.blob);
+      }
+      await db
+        .prepare('UPDATE memories SET blob_key = ?, blob_bytes = ? WHERE id = ?')
+        .bind(blobKey, blobBytes, newId)
+        .run();
+    }
+
     return {
       id: newId,
-      message: `Memory #${newId} saved successfully (supersedes #${supersedes})`,
-      supersedes
+      message: `Memory #${newId} saved successfully (supersedes #${supersedes})${blobKey ? ' with attached R2 blob' : ''}`,
+      supersedes,
+      blob_key: blobKey,
+      blob_bytes: blobBytes
     };
   }
 
@@ -142,11 +169,78 @@ export async function saveMemory(
     throw new Error('Failed to insert memory.');
   }
 
+  // Handle Pattern B R2 Blob if provided
+  let blobKey: string | null = null;
+  let blobBytes: number | null = null;
+  if (params.blob && typeof params.blob === 'string') {
+    blobKey = `blobs/${newId}.txt`;
+    blobBytes = new TextEncoder().encode(params.blob).length;
+    if (metadata?.r2) {
+      await metadata.r2.put(blobKey, params.blob);
+    }
+    await db
+      .prepare('UPDATE memories SET blob_key = ?, blob_bytes = ? WHERE id = ?')
+      .bind(blobKey, blobBytes, newId)
+      .run();
+  }
+
   return {
     id: newId,
-    message: `Memory #${newId} saved successfully`,
-    supersedes: null
+    message: `Memory #${newId} saved successfully${blobKey ? ' with attached R2 blob' : ''}`,
+    supersedes: null,
+    blob_key: blobKey,
+    blob_bytes: blobBytes
   };
+}
+
+export async function readBlob(
+  db: D1Database,
+  r2: R2Bucket | undefined,
+  params: ReadBlobParams
+): Promise<string> {
+  const id = Number(params.id);
+  if (!id || isNaN(id)) {
+    throw new Error("Invalid memory 'id' provided for read_blob.");
+  }
+
+  const row = await db
+    .prepare('SELECT id, kind, project, text, blob_key, blob_bytes FROM memories WHERE id = ?')
+    .bind(id)
+    .first<MemoryRow>();
+
+  if (!row) {
+    throw new Error(`Memory #${id} not found.`);
+  }
+
+  if (!row.blob_key) {
+    throw new Error(`Memory #${id} has no attached large blob. Its summary is: "${row.text}"`);
+  }
+
+  if (!r2) {
+    throw new Error('R2 storage is not configured on this environment.');
+  }
+
+  const object = await r2.get(row.blob_key);
+  if (!object) {
+    throw new Error(`Blob '${row.blob_key}' for Memory #${id} was not found in R2 storage.`);
+  }
+
+  const rawText = await object.text();
+  const maxBytes = Math.min(Math.max(Number(params.max_bytes) || 100000, 1000), 1000000); // 1 KB - 1 MB
+
+  const encoder = new TextEncoder();
+  const rawBytes = encoder.encode(rawText).length;
+
+  let content = rawText;
+  let truncatedNotice = '';
+
+  if (rawBytes > maxBytes) {
+    const slice = rawText.slice(0, maxBytes);
+    truncatedNotice = `\n\n[Truncated: Blob is ${rawBytes} bytes, capped at ${maxBytes} bytes limit. Request a larger max_bytes if needed.]`;
+    content = slice + truncatedNotice;
+  }
+
+  return `[ATTACHED BLOB - Memory #${id} | ${row.blob_bytes || rawBytes} bytes | key: ${row.blob_key}]\n\n${content}`;
 }
 
 export async function searchMemories(
@@ -168,7 +262,7 @@ export async function searchMemories(
   const limit = Math.min(Math.max(Number(params.limit) || 10, 1), 50);
 
   const sql = `
-    SELECT m.id, m.kind, m.project, m.text, m.source, m.device, m.created_at, m.superseded_by, bm25(memories_fts) as rank
+    SELECT m.id, m.kind, m.project, m.text, m.source, m.device, m.created_at, m.superseded_by, m.blob_key, m.blob_bytes, bm25(memories_fts) as rank
     FROM memories_fts f
     JOIN memories m ON m.id = f.rowid
     WHERE memories_fts MATCH ?
@@ -209,7 +303,7 @@ export async function recallMemories(
   const limit = Math.min(Math.max(Number(params.limit) || 20, 1), 100);
 
   const sql = `
-    SELECT id, kind, project, text, source, device, created_at, superseded_by
+    SELECT id, kind, project, text, source, device, created_at, superseded_by, blob_key, blob_bytes
     FROM memories
     WHERE superseded_by IS NULL
       AND (? IS NULL OR project = ?)

@@ -8,3 +8,8 @@ binding = "DB"
 database_name = "ai-memory-hub-db"
 database_id = "c1b2f49b-013b-4def-b085-4b8ea01d5680"
 migrations_dir = "migrations"
+
+# Cloudflare R2 Bucket binding for Pattern B large data / blobs
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "ai-memory-hub-blobs"

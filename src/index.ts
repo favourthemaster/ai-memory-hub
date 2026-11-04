@@ -2,6 +2,7 @@ import { Env, JsonRpcRequest, JsonRpcResponse, VALID_KINDS } from './types';
 import {
   getNextUtcMidnight,
   isQuotaError,
+  readBlob,
   recallMemories,
   saveMemory,
   searchMemories
@@ -10,14 +11,14 @@ import {
 const MCP_PROTOCOL_VERSION = '2024-11-05';
 const SERVER_INFO = {
   name: 'ai-memory-hub',
-  version: '1.0.0'
+  version: '1.1.0'
 };
 
 const TOOLS = [
   {
     name: 'save_memory',
     description:
-      'Save an important architectural decision, durable fact, user preference, todo item, or handoff note across AI sessions. DO NOT save secrets, passwords, API keys, tokens, PII, or ephemeral conversational chit-chat. Arguments: kind ("decision"|"fact"|"preference"|"todo"|"handoff"), text (concise summary), project (optional project tag), supersedes (optional id of memory this supersedes).',
+      'Save an important architectural decision, durable fact, user preference, todo item, or handoff note across AI sessions. DO NOT save secrets, passwords, API keys, tokens, PII, or ephemeral conversational chit-chat. Arguments: kind ("decision"|"fact"|"preference"|"todo"|"handoff"), text (concise summary for FTS5 indexing), project (optional project tag), supersedes (optional id of memory this supersedes), blob (optional large raw content stored in Cloudflare R2).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -28,7 +29,7 @@ const TOOLS = [
         },
         text: {
           type: 'string',
-          description: 'The actual memory content to record. Be factual, concise, and durable.'
+          description: 'The concise memory summary/takeaway. Be factual, concise, and durable (indexed by FTS5).'
         },
         project: {
           type: 'string',
@@ -37,6 +38,11 @@ const TOOLS = [
         supersedes: {
           type: 'integer',
           description: 'Optional ID of an older memory that is superseded/replaced by this decision.'
+        },
+        blob: {
+          type: 'string',
+          description:
+            'Pattern B: Optional large raw content (full code files, large logs, raw architecture docs, benchmark traces) to store in Cloudflare R2 object storage. The "text" argument should contain the concise summary.'
         }
       },
       required: ['kind', 'text']
@@ -93,6 +99,27 @@ const TOOLS = [
           description: 'Maximum number of recent memories to recall (default 20, max 100).'
         }
       }
+    }
+  },
+  {
+    name: 'read_blob',
+    description:
+      'Retrieve the full raw content of a large blob or attachment stored in Cloudflare R2 for a specific memory ID. Call this ONLY when you need the complete unabridged file or log data rather than the concise summary.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: {
+          type: 'integer',
+          description: 'The memory ID whose attached R2 blob should be retrieved.'
+        },
+        max_bytes: {
+          type: 'integer',
+          default: 100000,
+          description:
+            'Optional maximum bytes to return (default 100,000 / 100 KB, max 1,000,000 / 1 MB).'
+        }
+      },
+      required: ['id']
     }
   }
 ];
@@ -186,7 +213,6 @@ export default {
         }
 
         case 'notifications/initialized': {
-          // MCP notification: no response required
           return new Response(null, { status: 204 });
         }
 
@@ -217,9 +243,10 @@ export default {
                 kind: String(args.kind || ''),
                 text: String(args.text || ''),
                 project: args.project ? String(args.project) : undefined,
-                supersedes: args.supersedes !== undefined ? Number(args.supersedes) : undefined
+                supersedes: args.supersedes !== undefined ? Number(args.supersedes) : undefined,
+                blob: args.blob ? String(args.blob) : undefined
               },
-              { source: sourceHeader, device: deviceHeader }
+              { source: sourceHeader, device: deviceHeader, r2: env.BLOBS }
             );
 
             return jsonRpcSuccess(id, {
@@ -267,6 +294,22 @@ export default {
             });
           }
 
+          if (toolName === 'read_blob') {
+            const formattedBlob = await readBlob(env.DB, env.BLOBS, {
+              id: Number(args.id),
+              max_bytes: args.max_bytes !== undefined ? Number(args.max_bytes) : undefined
+            });
+
+            return jsonRpcSuccess(id, {
+              content: [
+                {
+                  type: 'text',
+                  text: formattedBlob
+                }
+              ]
+            });
+          }
+
           return jsonRpcError(id, -32601, `Unknown tool: ${toolName}`);
         }
 
@@ -276,7 +319,6 @@ export default {
       }
     } catch (err: unknown) {
       if (isQuotaError(err)) {
-        // Structured quota error
         const resetsAt = getNextUtcMidnight();
         return jsonRpcSuccess(id, {
           content: [

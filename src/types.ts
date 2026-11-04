@@ -17,6 +17,8 @@ export interface MemoryRow {
   device: string | null;
   created_at: number;
   superseded_by: number | null;
+  blob_key?: string | null;
+  blob_bytes?: number | null;
 }
 
 export interface SaveMemoryParams {
@@ -24,6 +26,7 @@ export interface SaveMemoryParams {
   text: string;
   project?: string;
   supersedes?: number;
+  blob?: string; // Pattern B: Optional large raw content stored in Cloudflare R2
 }
 
 export interface SearchParams {
@@ -39,6 +42,11 @@ export interface RecallParams {
   limit?: number;
 }
 
+export interface ReadBlobParams {
+  id: number;
+  max_bytes?: number;
+}
+
 export interface QuotaExceededError {
   error: 'quota_exceeded';
   resets_at: string;
@@ -46,6 +54,7 @@ export interface QuotaExceededError {
 
 export interface Env {
   DB: D1Database;
+  BLOBS?: R2Bucket;
   AUTH_TOKEN?: string;
 }
 

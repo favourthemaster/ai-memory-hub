@@ -85,7 +85,7 @@ test('Worker JSON-RPC - initialize returns serverInfo and capabilities', async (
   assert.equal(result.serverInfo.name, 'ai-memory-hub');
 });
 
-test('Worker JSON-RPC - tools/list returns exactly the three required tools', async () => {
+test('Worker JSON-RPC - tools/list returns the core tools including read_blob', async () => {
   const { d1 } = createTestDatabase();
   const env: Env = { DB: d1, AUTH_TOKEN: TEST_TOKEN };
 
@@ -99,9 +99,9 @@ test('Worker JSON-RPC - tools/list returns exactly the three required tools', as
   const data = (await res.json()) as JsonRpcResponse;
   const tools = (data.result as { tools: Array<{ name: string; description: string }> }).tools;
 
-  assert.equal(tools.length, 3);
+  assert.equal(tools.length, 4);
   const names = tools.map(t => t.name).sort();
-  assert.deepEqual(names, ['recall', 'save_memory', 'search']);
+  assert.deepEqual(names, ['read_blob', 'recall', 'save_memory', 'search']);
 
   // Verify prompt injection and usage instructions in tool descriptions
   const saveTool = tools.find(t => t.name === 'save_memory')!;
@@ -112,6 +112,9 @@ test('Worker JSON-RPC - tools/list returns exactly the three required tools', as
 
   const recallTool = tools.find(t => t.name === 'recall')!;
   assert.ok(recallTool.description.includes('session start'));
+
+  const blobTool = tools.find(t => t.name === 'read_blob')!;
+  assert.ok(blobTool.description.includes('R2'));
 });
 
 test('Worker End-to-End: save_memory -> search -> recall', async () => {
