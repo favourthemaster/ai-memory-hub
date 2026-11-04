@@ -6,7 +6,7 @@ compatibility_date = "2024-11-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "ai-memory-hub-db"
-database_id = "c1b2f49b-013b-4def-b085-4b8ea01d5680"
+database_id = "<YOUR_DATABASE_ID>"
 migrations_dir = "migrations"
 
 # Cloudflare R2 Bucket binding for Pattern B large data / blobs
