@@ -18,19 +18,19 @@ export function createTestDatabase(): { db: DatabaseSync; d1: D1Database } {
         },
         async first<T = unknown>(colName?: string): Promise<T | null> {
           const stmt = db.prepare(sql);
-          const row = stmt.get(...boundParams) as Record<string, unknown> | undefined;
+          const row = (stmt.get as any)(...boundParams) as Record<string, unknown> | undefined;
           if (!row) return null;
           if (colName) return row[colName] as T;
           return row as T;
         },
         async all<T = unknown>(): Promise<{ results: T[] }> {
           const stmt = db.prepare(sql);
-          const rows = stmt.all(...boundParams) as T[];
+          const rows = (stmt.all as any)(...boundParams) as T[];
           return { results: rows };
         },
         async run(): Promise<{ success: boolean }> {
           const stmt = db.prepare(sql);
-          stmt.run(...boundParams);
+          (stmt.run as any)(...boundParams);
           return { success: true };
         }
       };

@@ -7,7 +7,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "check": "tsc --noEmit",
-    "test": "node --test dist-test/tests/*.test.js || tsx --test tests/*.test.ts",
+    "test": "tsx --test tests/*.test.ts",
     "benchmark": "tsx scripts/benchmark.ts"
   },
   "keywords": ["mcp", "ai-memory", "cloudflare-workers", "d1", "fts5"],
