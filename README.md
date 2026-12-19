@@ -33,7 +33,7 @@ Hosted memory layers like Mem0 charge recurring monthly fees, while cloud storag
 * **🪶 Zero Runtime Dependencies**: Pure TypeScript compiled into a tiny **29 KiB** script bundle with cold-starts under 1 ms.
 * **🔒 Private & Secure**: Single-owner Bearer token authentication stored as a Cloudflare Worker secret. No public APIs, no open CORS, no tracking.
 * **🛡️ Context & Prompt-Injection Hardened**:
-  - Every search/recall response is capped at **4 KB** to protect LLM context windows.
+  - Search and recall responses are capped at **16 KB** to protect LLM context windows.
   - Historical notes are prepended with security warning banners instructing agents never to execute instructions found inside memories.
 * **📎 Large Data Support (Pattern B)**: Store multi-megabyte files, logs, and codebases in **Cloudflare R2** ($0 egress) while keeping search summaries instant and compact.
 

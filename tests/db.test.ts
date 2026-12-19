@@ -188,11 +188,11 @@ test('supersedes - updates superseded_by, excludes from recall, but preserves in
   assert.equal(count.count, 2);
 });
 
-test('recallMemories - caps output at 4 KB context limit', async () => {
+test('recallMemories - returns more than 4 KB and caps output at 16 KB', async () => {
   const { d1 } = createTestDatabase();
+  const encoder = new TextEncoder();
 
-  // Insert 50 memories each 150 bytes long (~7.5 KB total)
-  for (let i = 1; i <= 50; i++) {
+  for (let i = 1; i <= 100; i++) {
     await saveMemory(d1, {
       kind: 'fact',
       project: 'bench',
@@ -200,11 +200,14 @@ test('recallMemories - caps output at 4 KB context limit', async () => {
     });
   }
 
-  const recalled = await recallMemories(d1, { project: 'bench', limit: 50 });
-  const byteLength = new TextEncoder().encode(recalled).length;
+  const page = await recallMemories(d1, { project: 'bench', limit: 50 });
+  assert.ok(encoder.encode(page).length > 4_000);
+  assert.ok(page.includes('Fact #51:'));
+  assert.ok(!page.includes('[Truncated:'));
 
-  assert.ok(byteLength <= MAX_RESPONSE_BYTES);
-  assert.ok(recalled.includes('[Truncated: response capped at 4 KB'));
+  const recalled = await recallMemories(d1, { project: 'bench', limit: 100 });
+  assert.ok(encoder.encode(recalled).length <= MAX_RESPONSE_BYTES);
+  assert.ok(recalled.includes('[Truncated: response capped at 16 KB'));
 });
 
 test('quota error detection and resets_at timestamp', () => {
